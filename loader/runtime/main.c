@@ -561,12 +561,6 @@ int main(int argc, char **argv) {
             FILE *pin = fopen(NX2_F("pin"), "rb");
             nx2_pin = pin != NULL;
             if (pin) fclose(pin);
-#if defined(__SWITCH2__) && defined(NX2_LOADER)
-            FILE *gs = fopen(NX2_F("gpu_shared"), "rb");
-            nx2_gpu_shared = gs != NULL;
-            if (gs) fclose(gs);
-            if (nx2_gpu_shared) nx2_log("[gpu-share] shared GPU registrations ON (experimental; <folder>/gpu_shared)\n");
-#endif
             FILE *nl = fopen(NX2_F("nvnlock"), "rb");
             nx2_nvnlock = nl != NULL;
             if (nl) fclose(nl);
