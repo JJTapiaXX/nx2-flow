@@ -84,6 +84,20 @@ only does it while a charger is connected. To have the docked picture too, set *
 
 It was called *Handheld boost* before 0.8.0. It is the same option, and what you had chosen is kept.
 
+### Experimental duplicate GPU registration recovery
+
+If a Switch game using the loader repeatedly crashes after loading new battles or scenes, and its log shows both translated
+GPU CreateGpuMemory calls refused with result `0x200f3` for a range already registered, there is an opt-in test:
+create an empty file named `gpu_shared` (no extension) under `/nx2-flow/<title id>/` on the SD card, then restart the game.
+Remove that file to return to the original GPU translation. This does not change graphics memory limits or game saves.
+
+The option is experimental and does not fix every GPU refusal. It only reuses a known live registration of the exact same
+range on the same worker and device, after verifying the entire mapped range and the existing event. Logical releases are
+reference-counted so the physical release occurs only at the final reference. The `[gpu-share]` lines explain recovered
+duplicates and refusals. If the game freezes, crashes or shows visual corruption, stop and remove the option.
+
+It is off by default, including for Super Smash Bros. Ultimate; no other game is automatically opted in.
+
 ## Language
 
 **Game language** tells the game which language the console has, without changing the console's. Set one for all games in
