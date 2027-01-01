@@ -1,0 +1,54 @@
+name: Switch 2 GPU + USB test build
+on:
+  push:
+    branches:
+      - test/gpu-and-usb-multilun
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+      - name: Run USB selection regression tests
+        run: python3 menu/tests/usb_lun_test.py
+      - name: Build official ounce-devkit image
+        run: |
+          git clone https://github.com/ouncebrew/ounce-devkit.git "$RUNNER_TEMP/ounce-devkit"
+          git -C "$RUNNER_TEMP/ounce-devkit" checkout 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          docker build -t nx2-occasion-sdk "$RUNNER_TEMP/ounce-devkit"
+      - name: Compile matching Switch 2 menu and game loader
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work nx2-occasion-sdk sh -ec '
+            dkp-pacman -Sy --needed --noconfirm devkitARM switch-ffmpeg switch-dav1d switch-bzip2 switch-zlib
+            export DEVKITPRO=/opt/devkitpro
+            export PATH="$DEVKITPRO/tools/bin:$DEVKITPRO/devkitA64/bin:$DEVKITPRO/devkitARM/bin:$PATH"
+            python3 loader/tools/build_loader.py --target switch2
+            make -C menu -j2 PYTHON=python3
+          '
+      - name: Package NROs for the SD card
+        run: |
+          mkdir -p package/switch/nx2-flow
+          cp menu/out/nx2-flow.nro loader/out/nx2-game.nro package/switch/nx2-flow/
+          printf '%s\n' "Combined experimental GPU compatibility and USB multi-LUN test build." "Commit: $GITHUB_SHA" "Back up your existing two NROs, then extract switch/ to the SD card root. Keep your existing saves, settings and other files." "Direct game loader only; no kaiHEN files are modified. Test USB detection first, then launch an owned game backup." "For Smash, enable Game options > Troubleshooting > GPU compatibility fix." "Hardware validation pending. Send nx2-flow/usb-log.txt after testing." > package/README.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          for p in Path("package/switch/nx2-flow").glob("*.nro"):
+              data=p.read_bytes()
+              assert len(data)>0x80 and data[0x10:0x14]==b"NRO0", p
+              assert struct.unpack_from("<I",data,0x18)[0] <= len(data), p
+              print(p, len(data))
+          PY
+      - name: Upload ready-to-install package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NX2-Flow-GPU-USB-test
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
