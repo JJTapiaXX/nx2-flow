@@ -98,3 +98,11 @@ Pull requests and bug reports are welcome. See [`docs/help-with-an-ai.md`](docs/
 - Include the game's title ID, donor/host used, docked vs. handheld mode, and relevant lines from `/nx2-flow/<title-id>/layered-log.txt`, `log.txt`, `crash.txt`, or `/nx2-flow/layered-restore.txt`.
 - Keep PRs focused on a single change and note any impact on other games.
 - **Never** include or link to copyrighted game files, keys, or console dumps.
+
+## ☕ Support My Work
+
+If you enjoy my work and would like to support future projects, consider buying me a coffee!
+
+[![Buy Me a Coffee via PayPal](https://img.shields.io/badge/%E2%98%95_Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=paypal&logoColor=black)](https://www.paypal.com/donate/?hosted_button_id=VF366Q7L2QYJS)
+
+*Donations are optional. Thank you for your support! ❤️*
