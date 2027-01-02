@@ -1,0 +1,59 @@
+name: Switch 2 All Sources test build
+on:
+  push:
+    branches:
+      - test/all-sources
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+      - name: Run USB selection regression tests
+        run: |
+          python3 menu/tests/usb_lun_test.py
+          c++ -std=c++17 -Wall -Wextra -Werror menu/tests/source_selection_test.cpp -o /tmp/source_test
+          /tmp/source_test
+          cc -std=c11 -Wall -Wextra -Werror loader/tests/vp9_memory_test.c -o /tmp/vp9_test
+          /tmp/vp9_test
+      - name: Build official ounce-devkit image
+        run: |
+          git clone https://github.com/ouncebrew/ounce-devkit.git "$RUNNER_TEMP/ounce-devkit"
+          git -C "$RUNNER_TEMP/ounce-devkit" checkout 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          docker build -t nx2-occasion-sdk "$RUNNER_TEMP/ounce-devkit"
+      - name: Compile matching Switch 2 menu and game loader
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work nx2-occasion-sdk sh -ec '
+            dkp-pacman -Sy --needed --noconfirm devkitARM switch-ffmpeg switch-dav1d switch-bzip2 switch-zlib
+            export DEVKITPRO=/opt/devkitpro
+            export PATH="$DEVKITPRO/tools/bin:$DEVKITPRO/devkitA64/bin:$DEVKITPRO/devkitARM/bin:$PATH"
+            python3 loader/tools/build_loader.py --target switch2
+            make -C menu -j2 PYTHON=python3
+          '
+      - name: Package NROs for the SD card
+        run: |
+          mkdir -p package/switch/nx2-flow
+          cp menu/out/nx2-flow.nro loader/out/nx2-game.nro package/switch/nx2-flow/
+          printf '%s\n' "All sources test build with GPU, USB multi-LUN and Mario Galaxy VP9 fixes." "Commit: $GITHUB_SHA" "Back up your existing two NROs, then extract switch/ to the SD card root. Keep your existing saves, settings and other files." "Enable USB in Settings > USB drive and PC, then cycle Games from to All sources. Test an SD game, a USB game, unplug/reconnect at the shelf, and individual source views. No kaiHEN files are modified." "For Smash, enable Game options > Troubleshooting > GPU compatibility fix." "Hardware validation pending. PC games are included only when PC on the network is enabled." > package/README.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          for p in Path("package/switch/nx2-flow").glob("*.nro"):
+              data=p.read_bytes()
+              assert len(data)>0x80 and data[0x10:0x14]==b"NRO0", p
+              assert struct.unpack_from("<I",data,0x18)[0] <= len(data), p
+              print(p, len(data))
+          PY
+      - name: Upload ready-to-install package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NX2-Flow-All-Sources-test
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
